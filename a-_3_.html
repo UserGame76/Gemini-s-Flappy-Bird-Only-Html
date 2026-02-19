@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chaos Flappy Bird</title>
+<style>
+body {
+margin: 0;
+padding: 0;
+background-color: #111;
+display: flex;
+justify-content: center;
+align-items: center;
+height: 100vh;
+font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+overflow: hidden;
+user-select: none;
+}
+#gameContainer {
+position: relative;
+box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
+border-radius: 8px;
+overflow: hidden;
+}
+canvas {
+background-color: #70c5ce;
+display: block;
+transition: background-color 0.1s ease;
+}
+.screen {
+position: absolute;
+top: 0;
+left: 0;
+width: 100%;
+height: 100%;
+display: flex;
+flex-direction: column;
+justify-content: center;
+align-items: center;
+background: rgba(0, 0, 0, 0.75);
+color: white;
+text-align: center;
+}
+h1 {
+margin: 0 0 10px 0;
+font-size: 42px;
+text-shadow: 3px 3px 0 #000;
+color: #ffcc00;
+}
+p {
+font-size: 20px;
+margin: 0 0 30px 0;
+text-shadow: 2px 2px 0 #000;
+}
+button {
+padding: 15px 30px;
+font-size: 22px;
+font-weight: bold;
+cursor: pointer;
+border: 3px solid white;
+background: #e47225;
+color: white;
+border-radius: 12px;
+box-shadow: 0 6px 0 #b35619, 0 10px 10px rgba(0,0,0,0.5);
+transition: all 0.1s;
+}
+button:active {
+transform: translateY(6px);
+box-shadow: 0 0 0 #b35619, 0 4px 4px rgba(0,0,0,0.5);
+}
+/* Hide screens by default */
+#gameOverScreen { display: none; }
+</style>
+</head>
+<body>
+
+<div id="gameContainer">
+<canvas id="gameCanvas" width="400" height="600"></canvas>
+
+<div id="mainMenuScreen" class="screen">
+<h1>Chaos Bird</h1>
+<p>Survive the events every 10 points!<br><br>Space or Click to Jump</p>
+<button onclick="startGame()">Start Game</button>
+</div>
+
+<div id="gameOverScreen" class="screen">
+<h1>Game Over!</h1>
+<p id="finalScoreText">Score: 0</p>
+<button onclick="startGame()">Play Again</button>
+</div>
+</div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+const mainMenuScreen = document.getElementById("mainMenuScreen");
+const gameOverScreen = document.getElementById("gameOverScreen");
+const finalScoreText = document.getElementById("finalScoreText");
+
+// --- Assets ---
+const birdImg = new Image();
+birdImg.crossOrigin = "Anonymous";
+birdImg.src = "https://cdna.artstation.com/p/assets/images/images/062/270/114/large/alessio-maiolo-muscolo-asset.jpg";
+
+const pipeImg = new Image();
+pipeImg.src = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJIAAAFYCAMAAACPoVXaAAAAn1BMVEX29vYAtwP+/v4AAAAAuQMAQgBpaGl3d3cAqgMAmgMApgQAegMAoQQAIwEAwAQAZAEBKgEAMwFhX2E1MjUAJgAAkwNgWmDq6uoAdAAMAAwArAMAQgEAHgAAYQMAiQPd3d2wsLBNTU2dnZ0AOgBBQUGNjY0AVwC/v78AawBgXGAAHQDT09MAUgArKitaWlocIBxxcXEBgAEAxgUAEwAACQCw1TFaAAAC3klEQVR4nO3cYW/SUBTG8cJpYYVROxwrtmVTGJPpRKd+/88mijMz8cVt77nLufh/siyMEPLbeQ6EFrYkIYRYylA5CqK3715rZu0vGouUmVo2IreVp2grm2l5oZasvpNbP1Ilssmav3/T5tfX8drm5w+Hb3+ueH6r55ea37fNVit577NPw7Vc5wvV5LWMvEjbNtVOcXfvRRpt0oFy0t2VF+lqp09aeJKW+qQcEiRIkCBBggTphEj3jT5p6Ufalvqkld9r77WcKZvS9MPc6yD8ozSpqiktdrL2Ih2Ovx8GheYx004++YAOqfbSLqd6uZDPN56kpBrLm2PEK093Mr/xP50zrI5JRpLXPZPLl+TpbhQzHMmk7wKdy1jhVNe/ST0fZpAgQYIECRIkSJAgQepG6icKSTrLFr3mFJBUN+ZIBqcECRIkSJAgaZGKPqagpPy6z1tPYUnTFSRIkCBBggQJEiRIkCBBggQJEiRIkIKTupsCk14NHjubQpMmrT1S9w/KQ4IECRIkSJAgQYIECRIkSJAgBSJ1PcUUnlQ81N1ML0BqO/6pxQuQZh3/7wEkSJAgQYIECVJYksHXS5AgaZF4xEVKorhISRTnQmJKLiSDU4LkQmKXIJ0wifV2ITElSFokdsmFxJRcSAanZJBEcZGSKM6FxJRcSAanBMmFZHCXDJIozoVkcEqQIiUZXG9IkZIMrjekSEkG19sgieIiJVFcpCSDxRkkGSzOIMlgcZBcSOwSJEiQrJF4XoKkRTK4SwZJBoszSKK4SEkGizNIorhISQaLgxQpyeB6Q4qUZHC9IUVKYr1dSEwJ0gmTWG8XElNyIRmckkESxUVKojgXElNyIRmcEiQXErsECdJ/TuJJAJIWiV1yITElF5LBKRkkUVykJIqLlGSwOEiQIEGCBAlSaFJtkXT+uKvLr5d10S2TYKSZtN++t1LK7LJb2kCk7X7eO/t1CFIy9EoIESHEPz8AAKUW/X7cN0kAAAAASUVORK5CYII=";
+
+// --- State Variables ---
+let frames = 0;
+let score = 0;
+let gameActive = false;
+let animationId;
+
+// --- Event Variables ---
+let lastEventScore = 0;
+let activeEvent = null; // "flash" or "bigBird"
+let eventEndTime = 0;
+
+const bird = {
+x: 60,
+y: 150,
+baseSize: 36,
+currentSize: 36,
+velocity: 0,
+gravity: 0.5,
+jumpStrength: -7.5,
+rotation: 0,
+
+draw: function() {
+ctx.save();
+ctx.translate(this.x + this.currentSize / 2, this.y + this.currentSize / 2);
+this.rotation = Math.min(Math.PI / 4, Math.max(-Math.PI / 4, (this.velocity * 0.1)));
+ctx.rotate(this.rotation);
+
+// Circular Clipping to remove square background edges
+ctx.beginPath();
+ctx.arc(0, 0, this.currentSize / 2, 0, Math.PI * 2);
+ctx.clip();
+
+if (birdImg.complete) {
+ctx.drawImage(birdImg, -this.currentSize / 2, -this.currentSize / 2, this.currentSize, this.currentSize);
+} else {
+ctx.fillStyle = "#ffcc00";
+ctx.fill();
+}
+ctx.restore();
+},
+
+update: function() {
+this.velocity += this.gravity;
+this.y += this.velocity;
+
+// Manage Big Bird Event State
+if (activeEvent === "bigBird" && Date.now() < eventEndTime) {
+// Grow by 60%
+this.currentSize = this.baseSize * 1.6;
+} else {
+this.currentSize = this.baseSize; // Return to normal
+}
+
+if (this.y + this.currentSize >= canvas.height) {
+this.y = canvas.height - this.currentSize;
+gameOver();
+}
+if (this.y <= 0) {
+this.y = 0;
+this.velocity = 0;
+}
+},
+
+jump: function() {
+this.velocity = this.jumpStrength;
+}
+};
+
+const pipes = {
+items: [],
+width: 65,
+gap: 150, // Slightly larger gap to accommodate big bird
+dx: 3.5,
+
+// Custom function to draw pipe without stretching
+drawTiledPipe: function(x, y, w, h, isTop) {
+ctx.save();
+ctx.beginPath();
+ctx.rect(x, y, w, h);
+ctx.clip(); // Ensure we only draw inside the pipe bounds
+
+if (pipeImg.complete && pipeImg.width > 0) {
+// Calculate height to maintain aspect ratio
+let imgH = w * (pipeImg.height / pipeImg.width);
+
+if (isTop) {
+// Draw from bottom up for top pipe
+for(let currY = y + h; currY > y - imgH; currY -= imgH) {
+ctx.drawImage(pipeImg, x, currY - imgH, w, imgH);
+}
+} else {
+// Draw from top down for bottom pipe
+for(let currY = y; currY < y + h; currY += imgH) {
+ctx.drawImage(pipeImg, x, currY, w, imgH);
+}
+}
+} else {
+ctx.fillStyle = "#2ecc71"; // Fallback green
+ctx.fillRect(x, y, w, h);
+}
+ctx.restore();
+
+// Draw a cap outline for polish
+ctx.strokeStyle = "black";
+ctx.lineWidth = 2;
+ctx.strokeRect(x, y, w, h);
+},
+
+draw: function() {
+for (let i = 0; i < this.items.length; i++) {
+let p = this.items[i];
+// Top Pipe
+this.drawTiledPipe(p.x, 0, this.width, p.topY, true);
+// Bottom Pipe
+this.drawTiledPipe(p.x, canvas.height - p.bottomY, this.width, p.bottomY, false);
+}
+},
+
+update: function() {
+if (frames % 90 === 0) { // Spawn rate
+let minPipeHeight = 50;
+let maxPipeHeight = canvas.height - this.gap - minPipeHeight;
+let topPipeHeight = Math.floor(Math.random() * (maxPipeHeight - minPipeHeight + 1)) + minPipeHeight;
+
+this.items.push({
+x: canvas.width,
+topY: topPipeHeight,
+bottomY: canvas.height - topPipeHeight - this.gap,
+passed: false
+});
+}
+
+for (let i = 0; i < this.items.length; i++) {
+let p = this.items[i];
+p.x -= this.dx;
+
+// --- Polished Collision Detection ---
+// Circular hitbox approximation: shrink bounds by 20%
+let margin = bird.currentSize * 0.2;
+let bLeft = bird.x + margin;
+let bRight = bird.x + bird.currentSize - margin;
+let bTop = bird.y + margin;
+let bBottom = bird.y + bird.currentSize - margin;
+
+if (bRight > p.x && bLeft < p.x + this.width) {
+if (bTop < p.topY || bBottom > canvas.height - p.bottomY) {
+gameOver();
+}
+}
+
+if (p.x + this.width < bird.x && !p.passed) {
+score++;
+p.passed = true;
+}
+
+if (p.x + this.width < 0) {
+this.items.shift();
+i--;
+}
+}
+}
+};
+
+function triggerEvent() {
+// Pick randomly between 0 (Flash) and 1 (Big Bird)
+if (Math.random() < 0.5) {
+activeEvent = "flash";
+eventEndTime = Date.now() + 5000; // 5 seconds
+} else {
+activeEvent = "bigBird";
+eventEndTime = Date.now() + 8000; // 8 seconds
+}
+}
+
+function handleEventsAndBackground() {
+// Check if we hit a multiple of 10
+if (score > 0 && score % 10 === 0 && lastEventScore !== score) {
+lastEventScore = score;
+triggerEvent();
+}
+
+// Handle Active Event visuals
+if (activeEvent === "flash" && Date.now() < eventEndTime) {
+// Flash neon white every 300ms
+if (Math.floor(Date.now() / 300) % 2 === 0) {
+canvas.style.backgroundColor = "#ffffff";
+} else {
+canvas.style.backgroundColor = "#70c5ce";
+}
+} else {
+// Reset state if event is over
+canvas.style.backgroundColor = "#70c5ce";
+if (Date.now() > eventEndTime) activeEvent = null;
+}
+}
+
+function drawScore() {
+ctx.fillStyle = "white";
+ctx.strokeStyle = "black";
+ctx.lineWidth = 4;
+ctx.font = "bold 45px Arial";
+
+// Show active event warning
+if (activeEvent === "flash") {
+ctx.fillStyle = "red";
+ctx.strokeText("FLASHBANG!", canvas.width / 2 - 130, 100);
+ctx.fillText("FLASHBANG!", canvas.width / 2 - 130, 100);
+ctx.fillStyle = "white";
+} else if (activeEvent === "bigBird") {
+ctx.fillStyle = "orange";
+ctx.strokeText("BIG BIRD!", canvas.width / 2 - 100, 100);
+ctx.fillText("BIG BIRD!", canvas.width / 2 - 100, 100);
+ctx.fillStyle = "white";
+}
+
+ctx.strokeText(score, canvas.width / 2 - 15, 50);
+ctx.fillText(score, canvas.width / 2 - 15, 50);
+}
+
+function loop() {
+if (!gameActive) return;
+ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+handleEventsAndBackground();
+
+pipes.update();
+pipes.draw();
+
+bird.update();
+bird.draw();
+
+drawScore();
+
+frames++;
+animationId = requestAnimationFrame(loop);
+}
+
+function startGame() {
+bird.y = 150;
+bird.velocity = 0;
+bird.currentSize = bird.baseSize;
+pipes.items = [];
+score = 0;
+frames = 0;
+lastEventScore = 0;
+activeEvent = null;
+canvas.style.backgroundColor = "#70c5ce";
+gameActive = true;
+
+mainMenuScreen.style.display = "none";
+gameOverScreen.style.display = "none";
+
+cancelAnimationFrame(animationId);
+bird.jump();
+loop();
+}
+
+function gameOver() {
+gameActive = false;
+finalScoreText.innerText = "Final Score: " + score;
+gameOverScreen.style.display = "flex";
+canvas.style.backgroundColor = "#70c5ce"; // Reset color
+}
+
+function handleInput(e) {
+if (gameActive) {
+if (e.code === "Space") e.preventDefault();
+bird.jump();
+} else if (e.code === "Space" || e.type === "mousedown") {
+if (mainMenuScreen.style.display !== "none" || gameOverScreen.style.display !== "none") {
+startGame();
+}
+}
+}
+
+window.addEventListener("keydown", (e) => {
+if (e.code === "Space" || e.code === "ArrowUp") handleInput(e);
+});
+canvas.addEventListener("mousedown", handleInput);
+
+</script>
+</body>
+</html>
